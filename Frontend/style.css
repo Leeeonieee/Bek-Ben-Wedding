@@ -94,3 +94,16 @@ footer { color: #c8c0a9; font-size: .55rem; margin-top: 26px; }
   .upload-card { padding-top: 23px; padding-bottom: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+
+/* Clean white text on the forest green background */
+.content > .eyebrow,
+.content > h1,
+.content > .ornament,
+.content > .intro,
+.content > .description,
+.content > footer {
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+    color: #FFFFFF;
+}
