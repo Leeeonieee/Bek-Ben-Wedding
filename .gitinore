@@ -6,3 +6,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 npm-debug.log*
+# Local SQLite database files
+Backend/data/
+*.sqlite
+*.sqlite3
+*.db
