@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#354633">
+  <meta name="description" content="Private wedding photo and video gallery for Bek & Ben.">
+
+  <title>Bek & Ben | Private Wedding Gallery</title>
+
+  <link rel="stylesheet" href="gallery.css">
+  <script src="gallery.js" defer></script>
+</head>
+
+<body>
+  <div class="floral-frame"></div>
+
+  <main class="page-container">
+
+    <header class="site-header">
+      <p class="eyebrow">BEK & BEN</p>
+      <h1>Our Wedding Memories</h1>
+      <p class="subtitle">A collection of moments shared with us</p>
+      <div class="decorative-divider">✧</div>
+    </header>
+
+    <!-- Login screen -->
+    <section id="login-section" class="login-section">
+      <div class="login-card">
+        <p class="section-eyebrow">PRIVATE COLLECTION</p>
+        <h2>Welcome Back</h2>
+        <p class="login-description">
+          Sign in to explore the photos and videos captured
+          by our family and friends.
+        </p>
+
+        <form id="login-form">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            placeholder="Enter your username"
+            required
+          >
+
+          <label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter your password"
+            required
+          >
+
+          <button id="login-button" type="submit">
+            Enter Gallery
+          </button>
+
+          <p id="login-message" class="message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Gallery screen -->
+    <section id="gallery-section" class="gallery-section" hidden>
+
+      <div class="gallery-heading">
+        <div>
+          <p class="section-eyebrow">OUR SPECIAL DAY</p>
+          <h2>Memories Together</h2>
+          <p id="gallery-summary" class="gallery-summary">
+            Loading your wedding memories...
+          </p>
+        </div>
+
+        <button id="logout-button" class="secondary-button" type="button">
+          Sign Out
+        </button>
+      </div>
+
+      <div class="gallery-toolbar">
+        <label class="search-label" for="guest-search">
+          Find a guest
+        </label>
+
+        <input
+          id="guest-search"
+          type="search"
+          placeholder="Search guest names..."
+          autocomplete="off"
+        >
+
+        <button id="refresh-button" class="secondary-button" type="button">
+          Refresh Gallery
+        </button>
+      </div>
+
+      <p id="gallery-message" class="message" role="status"></p>
+
+      <div id="guest-gallery" class="guest-gallery"></div>
+
+      <div id="empty-gallery" class="empty-gallery" hidden>
+        <h3>No memories found</h3>
+        <p>There are no uploaded photos or videos to display here yet.</p>
+      </div>
+
+    </section>
+
+    <footer class="site-footer">
+      <p>BEK & BEN</p>
+      <span>Made with love and memories</span>
+    </footer>
+
+  </main>
+
+  <!-- Full-screen media viewer -->
+  <div id="lightbox" class="lightbox" hidden>
+    <button
+      id="close-lightbox"
+      class="close-lightbox"
+      type="button"
+      aria-label="Close media viewer"
+    >
+      &times;
+    </button>
+
+    <button
+      id="previous-media"
+      class="lightbox-arrow previous-arrow"
+      type="button"
+      aria-label="Previous item"
+    >
+      &#10094;
+    </button>
+
+    <div class="lightbox-content">
+      <div id="lightbox-media"></div>
+      <p id="lightbox-caption"></p>
+
+      <a
+        id="download-button"
+        class="download-button"
+        href="#"
+        download
+      >
+        Download Original
+      </a>
+    </div>
+
+    <button
+      id="next-media"
+      class="lightbox-arrow next-arrow"
+      type="button"
+      aria-label="Next item"
+    >
+      &#10095;
+    </button>
+  </div>
+
+</body>
+</html>
