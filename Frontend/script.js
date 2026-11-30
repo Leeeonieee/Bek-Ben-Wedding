@@ -1,5 +1,6 @@
 
 const API_URL = "http://localhost:4000";
+const DEFAULT_CHUNK_SIZE = 8 * 1024 * 1024;
 
 const fileInput = document.getElementById("file-input");
 const dropZone = document.getElementById("drop-zone");
@@ -23,19 +24,47 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+function getSessionKey(file, name) {
+  return [
+    "bek-ben-upload",
+    encodeURIComponent(name),
+    encodeURIComponent(file.name),
+    file.size,
+    file.lastModified
+  ].join(":");
+}
+
+function saveSession(key, uploadId, chunkSize) {
+  sessionStorage.setItem(key, JSON.stringify({
+    uploadId,
+    chunkSize
+  }));
+}
+
+function loadSession(key) {
+  try {
+    const saved = sessionStorage.getItem(key);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function removeSession(key) {
+  sessionStorage.removeItem(key);
+}
+
 function updateFiles(files) {
   if (isUploading) return;
 
-  selectedFiles = Array.from(files || []).filter(file =>
+  const acceptedFiles = Array.from(files || []).filter(file =>
     file.type.startsWith("image/") ||
     file.type.startsWith("video/")
   );
 
-  fileList.replaceChildren();
-
-  selectedFiles.forEach((file, index) => {
-    const item = document.createElement("div");
-    item.className = "file-item";
+  selectedFiles = acceptedFiles.map(file => {
+    const row = document.createElement("div");
+    row.className = "file-item";
 
     const name = document.createElement("span");
     name.textContent = file.name;
@@ -51,15 +80,17 @@ function updateFiles(files) {
     const detail = document.createElement("small");
     detail.textContent = "Waiting to upload";
 
-    item.append(name, size, progress, detail);
-    fileList.append(item);
+    row.append(name, size, progress, detail);
 
-    selectedFiles[index] = {
+    return {
       file,
+      row,
       progress,
       detail
     };
   });
+
+  fileList.replaceChildren(...selectedFiles.map(item => item.row));
 
   uploadButton.disabled = selectedFiles.length === 0;
   uploadButton.textContent = selectedFiles.length
@@ -103,7 +134,12 @@ async function readResponse(response) {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || `Server error ${response.status}`);
+    const error = new Error(
+      data.error || `Server error ${response.status}`
+    );
+
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -134,6 +170,10 @@ async function createUpload(file, name) {
   return readResponse(response);
 }
 
+async function wait(milliseconds) {
+  return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
 async function uploadOneFile(item, name) {
   const file = item.file;
 
@@ -141,24 +181,65 @@ async function uploadOneFile(item, name) {
     throw new Error(`${file.name} is empty.`);
   }
 
-  item.detail.textContent = "Preparing secure upload...";
+  const key = getSessionKey(file, name);
+  let saved = loadSession(key);
+  let uploadId;
+  let chunkSize;
+  let status;
 
-  const session = await createUpload(file, name);
+  item.detail.textContent = "Checking for an existing upload...";
 
-  const uploadId = session.uploadId;
-  const chunkSize = session.chunkSize;
+  // Try to recover a previously saved upload session.
+  if (saved?.uploadId) {
+    try {
+      status = await getUploadStatus(saved.uploadId);
+      uploadId = saved.uploadId;
+      chunkSize = saved.chunkSize || DEFAULT_CHUNK_SIZE;
 
-  let uploadedBytes = 0;
+      item.detail.textContent = "Resuming previous upload...";
+    } catch (error) {
+      if (error.status !== 404) {
+        throw error;
+      }
 
-  // Ask Google Drive for the confirmed upload position.
-  let status = await getUploadStatus(uploadId);
+      // The old session no longer exists.
+      removeSession(key);
+      saved = null;
+    }
+  }
 
-  uploadedBytes = status.uploadedBytes;
+  // Create a new session only when there is no recoverable session.
+  if (!uploadId) {
+    item.detail.textContent = "Preparing secure upload...";
+
+    const session = await createUpload(file, name);
+
+    uploadId = session.uploadId;
+    chunkSize = session.chunkSize || DEFAULT_CHUNK_SIZE;
+
+    // Save immediately so a page refresh won't lose the session ID.
+    saveSession(key, uploadId, chunkSize);
+
+    status = await getUploadStatus(uploadId);
+  }
+
+  let uploadedBytes = status.uploadedBytes;
+
+  if (status.complete) {
+    item.progress.value = 100;
+    item.detail.textContent = "Successfully uploaded!";
+    removeSession(key);
+    return true;
+  }
+
+  item.progress.value = Math.min(
+    100,
+    Math.round((uploadedBytes / file.size) * 100)
+  );
 
   while (!status.complete && uploadedBytes < file.size) {
     const start = uploadedBytes;
     const end = Math.min(start + chunkSize, file.size);
-
     const chunk = file.slice(start, end);
 
     item.detail.textContent =
@@ -177,31 +258,20 @@ async function uploadOneFile(item, name) {
           body: chunk
         }
       );
-    } catch (error) {
+    } catch {
       // Recover the confirmed position after a connection interruption.
       status = await getUploadStatus(uploadId);
       uploadedBytes = status.uploadedBytes;
-
-      if (!status.complete && uploadedBytes === start) {
-        throw new Error(
-          `Connection interrupted while uploading ${file.name}. Please retry.`
-        );
-      }
-
       continue;
     }
 
     const result = await response.json().catch(() => ({}));
 
     if (response.status === 409) {
-      // The server recovered the upload position.
-      uploadedBytes = result.uploadedBytes;
-
-      if (!Number.isSafeInteger(uploadedBytes)) {
-        status = await getUploadStatus(uploadId);
-        uploadedBytes = status.uploadedBytes;
-      }
-
+      // Wait for the server to finish processing, then check Google Drive.
+      await wait(500);
+      status = await getUploadStatus(uploadId);
+      uploadedBytes = status.uploadedBytes;
       continue;
     }
 
@@ -233,6 +303,9 @@ async function uploadOneFile(item, name) {
   item.progress.value = 100;
   item.detail.textContent = "Successfully uploaded!";
 
+  // Remove the saved session only after confirmed completion.
+  removeSession(key);
+
   return true;
 }
 
@@ -242,13 +315,15 @@ async function uploadFiles() {
   const name = guestName.value.trim();
 
   if (name.length < 2) {
-    statusMessage.textContent = "Please enter your name before continuing.";
+    statusMessage.textContent =
+      "Please enter your name before continuing.";
     guestName.focus();
     return;
   }
 
   if (!selectedFiles.length) {
-    statusMessage.textContent = "Please choose some photos or videos first.";
+    statusMessage.textContent =
+      "Please choose some photos or videos first.";
     return;
   }
 
@@ -257,36 +332,37 @@ async function uploadFiles() {
   uploadButton.textContent = "Uploading...";
 
   let successful = 0;
-  let failed = 0;
+  const failedItems = [];
 
   for (const item of selectedFiles) {
     try {
       await uploadOneFile(item, name);
       successful++;
     } catch (error) {
-      failed++;
+      failedItems.push(item);
       item.detail.textContent = `Failed: ${error.message}`;
       console.error("File upload error:", error);
     }
   }
 
   isUploading = false;
-  uploadButton.disabled = false;
+  selectedFiles = failedItems;
+  fileInput.value = "";
 
-  if (failed === 0) {
+  if (failedItems.length === 0) {
+    uploadButton.disabled = true;
+    uploadButton.textContent = "Uploads complete!";
+
     statusMessage.textContent =
       `Thank you! All ${successful} file(s) have been shared with Bek & Ben.`;
-
-    uploadButton.textContent = "Uploads complete!";
   } else {
+    uploadButton.disabled = false;
+    uploadButton.textContent =
+      `Retry ${failedItems.length} failed file${failedItems.length === 1 ? "" : "s"}`;
+
     statusMessage.textContent =
-      `${successful} uploaded successfully. ${failed} failed. Please try selecting the failed files again.`;
-
-    uploadButton.textContent = "Try again";
+      `${successful} uploaded successfully. ${failedItems.length} failed. Select the failed files again after a refresh to resume them.`;
   }
-
-  // Keep successful files visible, but allow a new selection.
-  fileInput.value = "";
 }
 
 uploadButton.addEventListener("click", uploadFiles);

@@ -3,18 +3,38 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
+import crypto from "node:crypto";
 import { google } from "googleapis";
 import fs from "node:fs/promises";
 import uploadRoutes from "./routes/upload.js";
+import createGalleryRouter from "./routes/gallery.js";
 import { rateLimit } from "express-rate-limit";
+import { createGalleryToken } from "./middleware/galleryAuth.js";
 
 dotenv.config();
 
 const app = express();
-// Allow Express to identify visitors behind Render's proxy.
+
 app.set("trust proxy", 1);
 
-// Limit how often guests can start uploads.
+const PORT = process.env.PORT || 4000;
+
+// Compare credentials without revealing which part was incorrect.
+function safeCompareStrings(first, second) {
+  const firstHash = crypto
+    .createHash("sha256")
+    .update(String(first))
+    .digest();
+
+  const secondHash = crypto
+    .createHash("sha256")
+    .update(String(second))
+    .digest();
+
+  return crypto.timingSafeEqual(firstHash, secondHash);
+}
+
+// Limit upload creation attempts.
 const createUploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -35,19 +55,102 @@ const chunkUploadLimiter = rateLimit({
     error: "Too many upload requests. Please try again later."
   }
 });
-const PORT = process.env.PORT || 4000;
 
-app.use(helmet());
+// Limit gallery login attempts.
+const galleryLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Too many login attempts. Please try again later."
+  }
+});
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: "cross-origin"
+    }
+  })
+);
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:5500"
+  origin: process.env.FRONTEND_URL || "http://localhost:5500",
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 app.use(express.json({ limit: "1mb" }));
+
+// Private gallery login.
+app.post("/gallery/login", galleryLoginLimiter, (req, res) => {
+  try {
+    const configuredUsername = process.env.GALLERY_USERNAME;
+    const configuredPassword = process.env.GALLERY_PASSWORD;
+    const sessionSecret = process.env.GALLERY_SESSION_SECRET;
+
+    if (
+      !configuredUsername ||
+      !configuredPassword ||
+      !sessionSecret ||
+      sessionSecret.length < 64
+    ) {
+      return res.status(503).json({
+        error: "Gallery login is not configured correctly."
+      });
+    }
+
+    const { username, password } = req.body || {};
+
+    if (
+      typeof username !== "string" ||
+      typeof password !== "string"
+    ) {
+      return res.status(400).json({
+        error: "Please enter your username and password."
+      });
+    }
+
+    const usernameMatches = safeCompareStrings(
+      username,
+      configuredUsername
+    );
+
+    const passwordMatches = safeCompareStrings(
+      password,
+      configuredPassword
+    );
+
+    if (!usernameMatches || !passwordMatches) {
+      return res.status(401).json({
+        error: "Incorrect username or password."
+      });
+    }
+
+    const token = createGalleryToken(configuredUsername);
+
+    res.json({
+      success: true,
+      token,
+      expiresIn: 8 * 60 * 60
+    });
+
+  } catch (error) {
+    console.error("Gallery login error:", error.message);
+
+    res.status(500).json({
+      error: "Could not sign in. Please try again."
+    });
+  }
+});
+
+// Guest upload routes.
 app.use("/uploads/create", createUploadLimiter);
 app.use("/uploads", chunkUploadLimiter);
 app.use("/uploads", uploadRoutes);
 
+// Google OAuth connection.
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
@@ -65,6 +168,10 @@ const drive = google.drive({
   auth: oauth2Client
 });
 
+// Connect the private gallery to Google Drive.
+app.use("/gallery", createGalleryRouter(drive));
+
+// Backend home.
 app.get("/", (req, res) => {
   res.json({
     message: "Bek & Ben Wedding uploader backend is running",
@@ -72,11 +179,12 @@ app.get("/", (req, res) => {
   });
 });
 
+// Health check.
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "OK" });
 });
 
-// Start Google authentication
+// Start Google authentication.
 app.get("/auth/google", (req, res) => {
   const url = oauth2Client.generateAuthUrl({
     access_type: "offline",
@@ -89,7 +197,7 @@ app.get("/auth/google", (req, res) => {
   res.redirect(url);
 });
 
-// Google authentication callback
+// Google authentication callback.
 app.get("/auth/google/callback", async (req, res) => {
   try {
     const { code } = req.query;
@@ -108,7 +216,7 @@ app.get("/auth/google/callback", async (req, res) => {
 
     oauth2Client.setCredentials(tokens);
 
-    // Save refresh token to the local .env file
+    // Save refresh token to the local .env file.
     const envPath = new URL("./.env", import.meta.url);
     let envContent = "";
 
@@ -130,7 +238,7 @@ app.get("/auth/google/callback", async (req, res) => {
       "utf8"
     );
 
-    // Confirm which Google account is connected
+    // Confirm which Google account is connected.
     const account = await drive.about.get({
       fields: "user(displayName,emailAddress)"
     });
@@ -143,13 +251,14 @@ app.get("/auth/google/callback", async (req, res) => {
 
   } catch (error) {
     console.error("Google authentication error:", error.message);
+
     res.status(500).send(
       "Google authentication failed. Check your backend terminal."
     );
   }
 });
 
-// Check Google Drive connection
+// Check Google Drive connection.
 app.get("/drive/status", async (req, res) => {
   try {
     const account = await drive.about.get({
