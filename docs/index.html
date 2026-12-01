@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#354633">
+  <meta name="description" content="Share your photos and videos from Bek & Ben's wedding.">
+  <title>Bek & Ben — Wedding Memories</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <div class="floral-frame" aria-hidden="true"></div>
+    <div class="content">
+      <p class="eyebrow">OUR WEDDING · OUR MEMORIES</p>
+      <h1>Bek <span>&amp;</span> Ben</h1>
+      <div class="ornament" aria-hidden="true">✧ &nbsp; ✧ &nbsp; ✧</div>
+      <p class="intro">We’re so glad you’re here.</p>
+      <p class="description">Help us remember every little moment.<br>Share your photos and videos from our special day.</p>
+
+      <section class="upload-card" aria-labelledby="upload-title">
+        <p class="section-kicker">THE DAY THROUGH YOUR EYES</p>
+        <h2 id="upload-title">Share your memories</h2>
+        <label class="field-label" for="guest-name">Your name</label>
+        <input id="guest-name" class="name-input" type="text" maxlength="80" autocomplete="name" placeholder="Enter your name">
+
+        <label class="drop-zone" id="drop-zone" for="file-input">
+          <span class="upload-icon" aria-hidden="true">＋</span>
+          <strong>Choose your photos &amp; videos</strong>
+          <span>or drag and drop them here</span>
+          <small>Original files will be preserved where possible</small>
+        </label>
+        <input id="file-input" type="file" accept="image/*,video/*" multiple hidden>
+
+        <div id="file-list" class="file-list" aria-live="polite"></div>
+        <button id="upload-button" class="upload-button" type="button" disabled>Choose files to begin</button>
+        <p id="status-message" class="status-message" role="status">Your memories will be privately shared with Bek &amp; Ben.</p>
+      </section>
+      <footer>MADE WITH LOVE · BEK &amp; BEN</footer>
+    </div>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
