@@ -258,6 +258,7 @@ app.get("/auth/google/callback", async (req, res) => {
   }
 });
 
+
 // Check Google Drive connection.
 app.get("/drive/status", async (req, res) => {
   try {
@@ -271,12 +272,16 @@ app.get("/drive/status", async (req, res) => {
     });
 
   } catch (error) {
+    console.error("Google Drive connection error:", error);
+
     res.status(401).json({
       connected: false,
-      message: "Google Drive is not connected yet."
+      message: error.message,
+      code: error.code
     });
   }
 });
+
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Bek & Ben backend running on port ${PORT}`);
