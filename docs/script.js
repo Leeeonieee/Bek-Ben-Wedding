@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:4000";
+const API_URL = "https://bek-ben-wedding.onrender.com";
 const DEFAULT_CHUNK_SIZE = 8 * 1024 * 1024;
 
 const fileInput = document.getElementById("file-input");

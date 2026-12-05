@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:4000";
+const API_URL = "https://bek-ben-wedding.onrender.com";
 const TOKEN_KEY = "bek-ben-gallery-token";
 
 const loginSection = document.getElementById("login-section");
