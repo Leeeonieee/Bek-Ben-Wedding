@@ -33,14 +33,14 @@ body {
 }
 .eyebrow { color: var(--ivory-muted); margin: 0 0 8px; }
 h1 {
-  font-family: "French Script MT", Georgia, serif; font-weight: 500;
+  font-family: "Great Vibes", cursive; font-weight: 500;
   font-size: clamp(3.8rem, 10vw, 6.3rem); line-height: .92; margin: 0;
   color: var(--ivory); letter-spacing: -.035em;
 }
 h1 span { font-style: italic; font-size: .78em; }
 .ornament { color: var(--ivory-muted); margin: 17px 0 10px; font-size: .85rem; }
 .intro {
-  font-family: "French Script MT", Georgia, serif; font-size: 1.65rem;
+  font-family: "Great Vibes", cursive; font-size: 1.65rem;
   margin: 0 0 7px; color: var(--ivory);
 }
 .description { color: #e1d8c3; line-height: 1.7; font-size: .91rem; margin: 0 0 25px; }
