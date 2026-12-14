@@ -205,3 +205,12 @@ label {
     margin-top: 22px;
   }
 }
+@media (max-width: 600px) {
+  .floral-frame {
+    background-image: url("assets/bek-ben-floral-frame-mobile.png");
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0.82;
+  }
+}
